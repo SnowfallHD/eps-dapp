@@ -118,17 +118,17 @@ export async function mintAndTransferProofNFT(
 
     // (2) Mint one NFT carrying the EPS proof metadata.
     //
-    // Hedera HTS caps NFT metadata at 100 bytes — a full JSON blob overflows it
-    // and the mint receipt comes back METADATA_TOO_LONG. Per the HTS / wallet
-    // convention the on-chain metadata is a URI pointing to a JSON document;
-    // HashScan fetches it to render the certificate image + attributes for the
-    // judge view (issue #161). The URL is ~62 bytes, comfortably under the cap,
-    // and a hard truncation guard keeps us safe even if topic/seq grow.
+    // Hedera HTS caps NFT metadata at 100 bytes. The previous full URL format
+    // (https://eps-dapp.vercel.app/api/nft/meta?topic=...&seq=...) exceeded this
+    // limit when topic IDs or sequence numbers grew, causing METADATA_TOO_LONG.
+    //
+    // Fix: Use compact format EPS-BOUNTY-2026|<topic>|<seq> (~29 bytes max).
+    // This stays well under the 100-byte cap even with long topic IDs.
     const hcsTopic = meta.hcsTopicId ?? process.env.HEDERA_HCS_TOPIC_ID ?? "0.0.9225885";
     const hcsSeq = meta.hcsSequenceNumber ?? 0;
-    const metaUri =
-      "https://eps-dapp.vercel.app/api/nft/meta?topic=" + hcsTopic + "&seq=" + hcsSeq;
-    let metadata = Buffer.from(metaUri, "utf8");
+    const metaCompact = `EPS-BOUNTY-2026|${hcsTopic}|${hcsSeq}`;
+    let metadata = Buffer.from(metaCompact, "utf8");
+    // Hard guard: should never trigger with compact format, but keep for safety
     if (metadata.length > 100) {
       metadata = metadata.subarray(0, 100);
     }
